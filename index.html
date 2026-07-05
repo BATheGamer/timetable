@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Timetable</title>
+<meta name="description" content="Personal timetable and planner">
+<meta name="theme-color" content="#4f46e5">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Timetable">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-row">
+    <h1 class="app-title">📅 Timetable</h1>
+    <div class="topbar-actions">
+      <button id="notifBtn" class="icon-btn" title="Enable notifications">🔔</button>
+      <button id="syncBtn" class="icon-btn" title="Sync / sign in">☁️</button>
+    </div>
+  </div>
+  <div class="topbar-row nav-row">
+    <button id="prevBtn" class="icon-btn" aria-label="Previous">‹</button>
+    <button id="dateLabel" class="date-label"></button>
+    <button id="nextBtn" class="icon-btn" aria-label="Next">›</button>
+    <button id="todayBtn" class="pill-btn">Today</button>
+  </div>
+  <div class="view-tabs">
+    <button id="dayTab" class="tab active">Day</button>
+    <button id="monthTab" class="tab">Month</button>
+  </div>
+</header>
+
+<main id="main">
+  <!-- Day view -->
+  <section id="dayView" class="day-view">
+    <div id="allDayBanner" class="allday-banner hidden"></div>
+    <div id="timeGrid" class="time-grid">
+      <div id="gridLines"></div>
+      <div id="nowLine" class="now-line hidden"><span class="now-dot"></span></div>
+      <div id="taskLayer"></div>
+    </div>
+  </section>
+
+  <!-- Month view -->
+  <section id="monthView" class="month-view hidden">
+    <div class="month-weekdays">
+      <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+    </div>
+    <div id="monthGrid" class="month-grid"></div>
+    <div id="monthAgenda" class="month-agenda"></div>
+  </section>
+</main>
+
+<button id="addBtn" class="fab" aria-label="Add task">＋</button>
+
+<!-- Add / Edit modal -->
+<div id="modalOverlay" class="overlay hidden">
+  <div class="modal">
+    <h2 id="modalTitle">New task</h2>
+    <form id="taskForm">
+      <label class="field">
+        <span>What do you need to do?</span>
+        <input type="text" id="fTitle" placeholder="e.g. Study math" required maxlength="80" autocomplete="off">
+      </label>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Date</span>
+          <input type="date" id="fDate" required>
+        </label>
+        <label class="field checkbox-field important-field">
+          <input type="checkbox" id="fImportant">
+          <span>⭐ Important<br><small>notifies you</small></span>
+        </label>
+      </div>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Start</span>
+          <select id="fStart"></select>
+        </label>
+        <label class="field">
+          <span>End</span>
+          <select id="fEnd"></select>
+        </label>
+      </div>
+
+      <label class="field" id="reminderField">
+        <span>Remind me</span>
+        <select id="fReminder">
+          <option value="0">At start time</option>
+          <option value="5" selected>5 minutes before</option>
+          <option value="10">10 minutes before</option>
+          <option value="30">30 minutes before</option>
+          <option value="60">1 hour before</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Repeat</span>
+        <select id="fRepeat">
+          <option value="none">Does not repeat</option>
+          <option value="daily">Every day</option>
+          <option value="weekdays">Weekdays (Mon–Fri)</option>
+          <option value="weekly">Weekly on chosen days</option>
+          <option value="monthly">Monthly on this date</option>
+        </select>
+      </label>
+
+      <div id="weeklyDaysField" class="field hidden">
+        <span>Repeat on</span>
+        <div class="day-chips" id="dayChips">
+          <button type="button" data-d="0">S</button>
+          <button type="button" data-d="1">M</button>
+          <button type="button" data-d="2">T</button>
+          <button type="button" data-d="3">W</button>
+          <button type="button" data-d="4">T</button>
+          <button type="button" data-d="5">F</button>
+          <button type="button" data-d="6">S</button>
+        </div>
+      </div>
+
+      <label class="field">
+        <span>Color</span>
+        <div class="color-chips" id="colorChips"></div>
+      </label>
+
+      <label class="field">
+        <span>Notes (optional)</span>
+        <textarea id="fNotes" rows="2" maxlength="500" placeholder="Details…"></textarea>
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" id="deleteBtn" class="btn danger hidden">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" id="cancelBtn" class="btn ghost">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Delete-recurring chooser -->
+<div id="deleteChooser" class="overlay hidden">
+  <div class="modal small">
+    <h2>Delete repeating task</h2>
+    <p class="muted">This task repeats. What do you want to delete?</p>
+    <div class="modal-actions column">
+      <button id="delOccBtn" class="btn">Just this day</button>
+      <button id="delAllBtn" class="btn danger">All occurrences</button>
+      <button id="delCancelBtn" class="btn ghost">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sync panel -->
+<div id="syncOverlay" class="overlay hidden">
+  <div class="modal small">
+    <h2>☁️ Sync across devices</h2>
+    <div id="syncBody"></div>
+    <div class="modal-actions">
+      <span class="spacer"></span>
+      <button id="syncCloseBtn" class="btn ghost">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
