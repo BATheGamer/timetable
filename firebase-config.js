@@ -11,4 +11,12 @@
 //   messagingSenderId: "...",
 //   appId: "..."
 // };
-window.FIREBASE_CONFIG = null;
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAIYeLYJw8nhu9oLZEnNasxBSZZtXOYvpM",
+  authDomain: "schedule-81bb6.firebaseapp.com",
+  projectId: "schedule-81bb6",
+  storageBucket: "schedule-81bb6.firebasestorage.app",
+  messagingSenderId: "332099150589",
+  appId: "1:332099150589:web:41834bc8e923f61cbc5494",
+  measurementId: "G-ETVNERRCDN"
+};
