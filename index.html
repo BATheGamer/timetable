@@ -34,6 +34,7 @@
   <div class="view-tabs">
     <button id="dayTab" class="tab active">Day</button>
     <button id="monthTab" class="tab">Month</button>
+    <button id="listsTab" class="tab">Lists</button>
   </div>
 </header>
 
@@ -55,6 +56,11 @@
     </div>
     <div id="monthGrid" class="month-grid"></div>
     <div id="monthAgenda" class="month-agenda"></div>
+  </section>
+
+  <!-- Lists view -->
+  <section id="listsView" class="lists-view hidden">
+    <div id="listsContainer"></div>
   </section>
 </main>
 
@@ -168,6 +174,123 @@
     <div class="modal-actions">
       <span class="spacer"></span>
       <button id="syncCloseBtn" class="btn ghost">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- FAB add chooser -->
+<div id="fabChooser" class="overlay hidden">
+  <div class="modal small">
+    <h2>Add new</h2>
+    <div class="modal-actions column">
+      <button id="fabTaskBtn" class="btn primary">📌 Task on the timetable</button>
+      <button id="fabListBtn" class="btn">☑️ Checklist</button>
+      <button id="fabCancelBtn" class="btn ghost">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Checklist create / edit modal -->
+<div id="clOverlay" class="overlay hidden">
+  <div class="modal">
+    <h2 id="clModalTitle">New checklist</h2>
+    <form id="clForm">
+      <label class="field">
+        <span>Checklist name</span>
+        <input type="text" id="clName" placeholder="e.g. Morning routine" required maxlength="60" autocomplete="off">
+      </label>
+
+      <div class="field">
+        <span>Items</span>
+        <div id="clItems"></div>
+        <button type="button" id="clAddItem" class="btn small-btn">＋ Add item</button>
+      </div>
+
+      <label class="field checkbox-field schedule-toggle">
+        <input type="checkbox" id="clScheduled">
+        <span>📅 Give it a date &amp; time<br><small>shows on the timetable</small></span>
+      </label>
+
+      <div id="clSchedFields" class="hidden">
+        <div class="field-row">
+          <label class="field">
+            <span>Date</span>
+            <input type="date" id="clDate">
+          </label>
+          <label class="field checkbox-field important-field">
+            <input type="checkbox" id="clImportant">
+            <span>⭐ Important<br><small>notifies you</small></span>
+          </label>
+        </div>
+        <div class="field-row">
+          <label class="field">
+            <span>Start</span>
+            <select id="clStart"></select>
+          </label>
+          <label class="field">
+            <span>End</span>
+            <select id="clEnd"></select>
+          </label>
+        </div>
+        <label class="field">
+          <span>Remind me</span>
+          <select id="clReminder">
+            <option value="0">At start time</option>
+            <option value="5" selected>5 minutes before</option>
+            <option value="10">10 minutes before</option>
+            <option value="30">30 minutes before</option>
+            <option value="60">1 hour before</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Repeat</span>
+          <select id="clRepeat">
+            <option value="none">Does not repeat</option>
+            <option value="daily">Every day</option>
+            <option value="weekdays">Weekdays (Mon–Fri)</option>
+            <option value="weekly">Weekly on chosen days</option>
+            <option value="monthly">Monthly on this date</option>
+          </select>
+        </label>
+        <div id="clWeeklyField" class="field hidden">
+          <span>Repeat on</span>
+          <div class="day-chips" id="clDayChips">
+            <button type="button" data-d="0">S</button>
+            <button type="button" data-d="1">M</button>
+            <button type="button" data-d="2">T</button>
+            <button type="button" data-d="3">W</button>
+            <button type="button" data-d="4">T</button>
+            <button type="button" data-d="5">F</button>
+            <button type="button" data-d="6">S</button>
+          </div>
+        </div>
+      </div>
+
+      <label class="field">
+        <span>Color</span>
+        <div class="color-chips" id="clColorChips"></div>
+      </label>
+
+      <div class="modal-actions">
+        <button type="button" id="clDeleteBtn" class="btn danger hidden">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" id="clCancelBtn" class="btn ghost">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Tick-off panel -->
+<div id="tickOverlay" class="overlay hidden">
+  <div class="modal small">
+    <h2 id="tickTitle"></h2>
+    <p id="tickSub" class="muted"></p>
+    <div id="tickItems"></div>
+    <div class="modal-actions">
+      <button id="tickEditBtn" class="btn">✏️ Edit</button>
+      <span class="spacer"></span>
+      <button id="tickCloseBtn" class="btn primary">Done</button>
     </div>
   </div>
 </div>

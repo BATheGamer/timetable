@@ -246,6 +246,67 @@ body {
   box-shadow: var(--shadow); max-width: 90vw; text-align: center;
 }
 
+/* ---------- Lists view ---------- */
+.lists-view { max-width: 760px; margin: 0 auto; padding: 8px 8px 90px; }
+.lists-section-title { margin: 14px 6px 8px; font-size: 0.85rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.list-card {
+  background: var(--surface); border-radius: var(--radius);
+  box-shadow: var(--shadow); padding: 12px 14px; margin-bottom: 10px;
+}
+.list-head { display: flex; align-items: center; gap: 10px; }
+.list-info { flex: 1; min-width: 0; }
+.list-info b { font-size: 0.97rem; }
+.list-sub { font-size: 0.75rem; color: var(--muted); margin-top: 1px; }
+.list-prog {
+  background: var(--accent-soft); color: var(--accent);
+  font-weight: 700; font-size: 0.78rem; border-radius: 999px; padding: 4px 10px; white-space: nowrap;
+}
+.list-prog.full { background: #059669; color: #fff; }
+.list-act { border: none; background: none; font-size: 1rem; cursor: pointer; padding: 6px; border-radius: 8px; color: var(--muted); }
+.list-act:active { background: var(--accent-soft); }
+.tick-list { margin-top: 8px; }
+.tick-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 2px; font-size: 0.93rem;
+  border-top: 1px solid var(--line); cursor: pointer;
+}
+.tick-item input { width: 21px; height: 21px; accent-color: var(--accent); flex: none; }
+.tick-item.on span { text-decoration: line-through; opacity: 0.5; }
+.tick-item span { flex: 1; }
+.add-item-form { display: flex; gap: 6px; margin-top: 8px; }
+.add-item-form input {
+  flex: 1; padding: 9px 12px; font-size: 0.92rem;
+  border: 1.5px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--text);
+}
+.add-item-form input:focus { outline: none; border-color: var(--accent); }
+.add-item-form button {
+  border: none; background: var(--accent-soft); color: var(--accent);
+  border-radius: 10px; width: 42px; font-size: 1.15rem; cursor: pointer; font-weight: 700;
+}
+.empty-lists { text-align: center; color: var(--muted); padding: 40px 20px; }
+.empty-lists .big { font-size: 2.4rem; }
+
+/* checklist modal item rows */
+.item-row { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; }
+.item-row input {
+  flex: 1; padding: 9px 12px; font-size: 0.95rem;
+  border: 1.5px solid var(--line); border-radius: 10px;
+  background: var(--bg); color: var(--text);
+}
+.item-row input:focus { outline: none; border-color: var(--accent); }
+.row-del { border: none; background: none; color: var(--muted); font-size: 1.05rem; cursor: pointer; width: 34px; height: 34px; border-radius: 8px; }
+.row-del:active { background: var(--accent-soft); }
+.small-btn { padding: 8px 14px; font-size: 0.85rem; }
+.schedule-toggle { margin-top: 4px; }
+
+/* progress badge on day-grid checklist blocks */
+.t-prog {
+  position: absolute; top: 4px; right: 5px;
+  background: rgba(255,255,255,0.25); border-radius: 999px;
+  padding: 2px 8px; font-size: 0.7rem; font-weight: 700;
+}
+
 .hidden { display: none !important; }
 
 /* Sync panel bits */
