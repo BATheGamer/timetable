@@ -894,7 +894,10 @@ function daysLeft(g) {
   return Math.ceil((strToDate(g.due) - strToDate(todayStr())) / 864e5);
 }
 function itemsDueOn(g, dateStr) {
-  return (g.daily || []).concat((g.planned || {})[dateStr] || []);
+  const dow = strToDate(dateStr).getDay();
+  return (g.daily || [])
+    .filter((i) => !i.days || !i.days.length || i.days.includes(dow))
+    .concat((g.planned || {})[dateStr] || []);
 }
 function goalActiveDates(g) {
   const set = new Set();
@@ -1332,6 +1335,31 @@ function collectRows(containerId) {
     .map((r) => ({ id: r.dataset.iid, text: r.querySelector("input").value.trim() }))
     .filter((i) => i.text);
 }
+/* habit rows: text + per-weekday chips (all on = every day) */
+function dyRow(item) {
+  const names = ["S", "M", "T", "W", "T", "F", "S"];
+  const days = item && item.days && item.days.length ? item.days : null;
+  return `<div class="item-row dy-row" data-iid="${item ? item.id : uid()}">
+    <div class="dy-main">
+      <input type="text" value="${item ? escA(item.text) : ""}" maxlength="100" placeholder="Habit…" autocomplete="off">
+      <button type="button" class="row-del" title="Remove">✕</button>
+    </div>
+    <div class="mini-days">${names.map((n, d) =>
+      `<button type="button" data-md="${d}" class="${!days || days.includes(d) ? "on" : ""}">${n}</button>`).join("")}</div>
+  </div>`;
+}
+function collectDyRows() {
+  return [...$("gDaily").querySelectorAll(".dy-row")]
+    .map((r) => {
+      const days = [...r.querySelectorAll("[data-md].on")].map((b) => +b.dataset.md);
+      return {
+        id: r.dataset.iid,
+        text: r.querySelector("input").value.trim(),
+        days: days.length === 7 || days.length === 0 ? [] : days,   // [] = every day
+      };
+    })
+    .filter((i) => i.text);
+}
 
 function openGoalModal(g) {
   goalEditing = g || null;
@@ -1345,7 +1373,7 @@ function openGoalModal(g) {
   $("gColorChips").querySelectorAll("button").forEach((b) =>
     b.classList.toggle("on", b.dataset.c === ((g && g.color) || COLORS[0])));
   $("gMilestones").innerHTML = (g && g.milestones && g.milestones.length ? g.milestones : [null, null]).map((m) => editorRow("ms", m)).join("");
-  $("gDaily").innerHTML = (g && g.daily && g.daily.length ? g.daily : [null]).map((i) => editorRow("dy", i)).join("");
+  $("gDaily").innerHTML = (g && g.daily && g.daily.length ? g.daily : [null]).map(dyRow).join("");
   $("goalOverlay").classList.remove("hidden");
   if (!g) setTimeout(() => $("gName").focus(), 60);
 }
@@ -1353,11 +1381,13 @@ function closeGoalModal() { $("goalOverlay").classList.add("hidden"); goalEditin
 $("gCancelBtn").onclick = closeGoalModal;
 $("goalOverlay").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeGoalModal(); });
 $("gAddMilestone").onclick = () => $("gMilestones").insertAdjacentHTML("beforeend", editorRow("ms", null));
-$("gAddDaily").onclick = () => $("gDaily").insertAdjacentHTML("beforeend", editorRow("dy", null));
+$("gAddDaily").onclick = () => $("gDaily").insertAdjacentHTML("beforeend", dyRow(null));
 for (const id of ["gMilestones", "gDaily"]) {
   $(id).addEventListener("click", (e) => {
     const del = e.target.closest(".row-del");
-    if (del) del.closest(".item-row").remove();
+    if (del) { del.closest(".item-row").remove(); return; }
+    const md = e.target.closest("[data-md]");
+    if (md) md.classList.toggle("on");
   });
 }
 $("gEmojiChips").addEventListener("click", (e) => {
@@ -1384,7 +1414,7 @@ $("goalForm").addEventListener("submit", (e) => {
   g.color = co ? co.dataset.c : COLORS[0];
   g.milestones = collectRows("gMilestones").map((r) =>
     oldMs[r.id] ? Object.assign(oldMs[r.id], { text: r.text }) : { id: r.id, text: r.text, done: false, doneDate: null });
-  g.daily = collectRows("gDaily");
+  g.daily = collectDyRows();
   if (!g.title || !g.due) return;
   upsertTask(g);
   closeGoalModal();

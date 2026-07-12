@@ -460,6 +460,17 @@ body {
 }
 .emoji-chips button.on { border-color: var(--accent); background: var(--accent-soft); }
 
+/* habit weekday mini-chips (goal modal) */
+.dy-row { flex-direction: column; align-items: stretch; gap: 4px; }
+.dy-main { display: flex; gap: 6px; align-items: center; }
+.dy-main input { flex: 1; }
+.mini-days { display: flex; gap: 4px; padding-left: 2px; margin-bottom: 2px; }
+.mini-days button {
+  width: 28px; height: 28px; border-radius: 50%; font-size: 0.7rem; font-weight: 700;
+  border: 1.5px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer;
+}
+.mini-days button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
 /* goal day planner */
 .plan-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
 .plan-chips button {
