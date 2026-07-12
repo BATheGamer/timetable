@@ -1,5 +1,5 @@
 /* Service worker: offline cache + notification click handling */
-const CACHE = "timetable-v3";
+const CACHE = "timetable-v4";
 const ASSETS = [
   "./",
   "./index.html",

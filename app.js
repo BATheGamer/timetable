@@ -893,13 +893,17 @@ function goalProgress(g) {
 function daysLeft(g) {
   return Math.ceil((strToDate(g.due) - strToDate(todayStr())) / 864e5);
 }
+function itemsDueOn(g, dateStr) {
+  return (g.daily || []).concat((g.planned || {})[dateStr] || []);
+}
 function goalActiveDates(g) {
   const set = new Set();
   for (const s of g.sessions || []) set.add(s.d);
-  const daily = g.daily || [];
-  if (daily.length) {
-    for (const [d, ticks] of Object.entries(g.dailyTicks || {}))
-      if (daily.every((i) => ticks[i.id])) set.add(d);
+  const dates = new Set([...Object.keys(g.dailyTicks || {}), ...Object.keys(g.planned || {})]);
+  for (const d of dates) {
+    const items = itemsDueOn(g, d);
+    const ticks = (g.dailyTicks || {})[d] || {};
+    if (items.length && items.every((i) => ticks[i.id])) set.add(d);
   }
   for (const m of g.milestones || []) if (m.done && m.doneDate) set.add(m.doneDate);
   for (const j of journalFor(g.id)) set.add(j.date);
@@ -970,9 +974,12 @@ $("goalsContainer").addEventListener("click", (e) => {
 
 /* ----- goal detail ----- */
 let currentGoalId = null;
+let gdPlanDate = null;
 
 function openGoal(id) {
   currentGoalId = id;
+  const t = new Date(); t.setDate(t.getDate() + 1);
+  gdPlanDate = dateToStr(t);   // planner defaults to tomorrow
   renderGoalDetail();
   $("goalDetail").classList.remove("hidden");
 }
@@ -1057,13 +1064,43 @@ function renderGoalDetail() {
       </label>`).join("") || `<p class="muted">No milestones — edit the goal to add checkpoints.</p>`}
   </div>
 
-  ${(g.daily || []).length && !g.completed ? `<div class="gd-section">
-    <h3>📋 Today's plan <span class="spacer"></span><small class="muted">${(g.daily || []).filter((i) => ticks[i.id]).length}/${(g.daily || []).length}</small></h3>
-    ${g.daily.map((i) =>
-      `<label class="ms-item ${ticks[i.id] ? "on" : ""}">
-        <input type="checkbox" data-daily="${i.id}" ${ticks[i.id] ? "checked" : ""}>
-        <span>${esc(i.text)}</span></label>`).join("")}
-  </div>` : ""}
+  ${(() => {
+    if (g.completed) return "";
+    const todayItems = itemsDueOn(g, today);
+    const plannedIds = new Set(((g.planned || {})[today] || []).map((i) => i.id));
+    const todaySection = todayItems.length ? `<div class="gd-section">
+      <h3>📋 Today's plan <span class="spacer"></span><small class="muted">${todayItems.filter((i) => ticks[i.id]).length}/${todayItems.length}</small></h3>
+      ${todayItems.map((i) =>
+        `<label class="ms-item ${ticks[i.id] ? "on" : ""}">
+          <input type="checkbox" data-daily="${i.id}" ${ticks[i.id] ? "checked" : ""}>
+          <span>${plannedIds.has(i.id) ? "📌 " : ""}${esc(i.text)}</span></label>`).join("")}
+    </div>` : "";
+
+    // day planner: different tasks for different days
+    if (!gdPlanDate || gdPlanDate < today) gdPlanDate = today;
+    const chips = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(); d.setDate(d.getDate() + i);
+      const ds = dateToStr(d);
+      const label = i === 0 ? "Today" : i === 1 ? "Tmrw" : d.toLocaleDateString(undefined, { weekday: "short" });
+      const has = ((g.planned || {})[ds] || []).length > 0;
+      chips.push(`<button data-plandate="${ds}" class="${ds === gdPlanDate ? "on" : ""}">${label}${has ? " •" : ""}</button>`);
+    }
+    const sel = (g.planned || {})[gdPlanDate] || [];
+    const selLabel = strToDate(gdPlanDate).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+    return todaySection + `<div class="gd-section">
+      <h3>🗓 Plan specific days <span class="spacer"></span><small class="muted">extra tasks per day</small></h3>
+      <div class="plan-chips">${chips.join("")}<input type="date" id="planDatePick" value="${gdPlanDate}" min="${today}"></div>
+      ${sel.length ? sel.map((i) =>
+        `<div class="plan-item">📌 <span>${esc(i.text)}</span><button class="row-del" data-plandel="${i.id}">✕</button></div>`).join("")
+        : `<p class="muted" style="font-size:0.82rem">Nothing planned for ${selLabel} yet.</p>`}
+      ${gdPlanDate === today && sel.length ? `<p class="muted" style="font-size:0.75rem">These also appear in Today's plan above. ↑</p>` : ""}
+      <form class="add-item-form" data-planadd>
+        <input type="text" placeholder="Add task for ${selLabel}…" maxlength="100" autocomplete="off">
+        <button type="submit">＋</button>
+      </form>
+    </div>`;
+  })()}
 
   <div class="gd-section">
     <h3>📔 Journal <span class="spacer"></span>
@@ -1107,11 +1144,34 @@ $("gdBody").addEventListener("change", (e) => {
     if (dy.checked) g.dailyTicks[today][dy.dataset.daily] = true;
     else delete g.dailyTicks[today][dy.dataset.daily];
     upsertTask(g);
-    if (dy.checked && (g.daily || []).every((i) => g.dailyTicks[today][i.id])) {
+    if (dy.checked && itemsDueOn(g, today).every((i) => g.dailyTicks[today][i.id])) {
       confetti();
-      celebrate("📋", "Daily plan complete!", "Consistency is your superpower — see you tomorrow. 🔥", { journalGoal: g });
+      celebrate("📋", "Today's plan complete!", "Consistency is your superpower — see you tomorrow. 🔥", { journalGoal: g });
     }
+    return;
   }
+  const dp = e.target.closest("#planDatePick");
+  if (dp) return;   // handled on change
+});
+$("gdBody").addEventListener("input", (e) => {
+  if (e.target.id === "planDatePick" && e.target.value) {
+    gdPlanDate = e.target.value;
+    renderGoalDetail();
+  }
+});
+$("gdBody").addEventListener("submit", (e) => {
+  const form = e.target.closest("[data-planadd]");
+  if (!form) return;
+  e.preventDefault();
+  const g = tasks[currentGoalId];
+  if (!g) return;
+  const input = form.querySelector("input");
+  const text = input.value.trim();
+  if (!text) return;
+  g.planned = g.planned || {};
+  g.planned[gdPlanDate] = g.planned[gdPlanDate] || [];
+  g.planned[gdPlanDate].push({ id: uid(), text });
+  upsertTask(g);
 });
 $("gdBody").addEventListener("click", (e) => {
   const g = tasks[currentGoalId];
@@ -1120,6 +1180,16 @@ $("gdBody").addEventListener("click", (e) => {
   if (mode && !timer) { tprefs.mode = mode.dataset.tmode; saveTprefs(); renderGoalDetail(); return; }
   const dur = e.target.closest("[data-dur]");
   if (dur && !timer) { tprefs.dur = +dur.dataset.dur; saveTprefs(); renderGoalDetail(); return; }
+  const pc = e.target.closest("[data-plandate]");
+  if (pc) { gdPlanDate = pc.dataset.plandate; renderGoalDetail(); return; }
+  const pd = e.target.closest("[data-plandel]");
+  if (pd) {
+    g.planned = g.planned || {};
+    g.planned[gdPlanDate] = (g.planned[gdPlanDate] || []).filter((i) => i.id !== pd.dataset.plandel);
+    if (!g.planned[gdPlanDate].length) delete g.planned[gdPlanDate];
+    upsertTask(g);
+    return;
+  }
   const act = e.target.closest("[data-act]");
   if (!act) return;
   switch (act.dataset.act) {
