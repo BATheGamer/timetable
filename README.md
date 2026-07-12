@@ -21,6 +21,8 @@ It then opens full-screen like a normal app and works offline.
 - **Important tasks (⭐)** — get a browser notification at the reminder time (default 5 min before). Tap 🔔 to grant permission.
 - **Done check** — tick tasks off per day.
 - **Offline** — everything is saved on-device and works with no internet.
+- **Checklists (Lists tab)** — anytime lists with no time limit, or dated/recurring checklists that appear on the timetable with per-day tick reset.
+- **Goals (Goals tab)** — goals with due dates, milestone checkpoints with a progress ring and confetti, a per-goal daily plan, a focus timer/stopwatch that earns stars, badges and day streaks, motivational quotes, and a photo/text journal that compiles into a scrapbook booklet.
 
 ## Cross-device sync (optional, free)
 
