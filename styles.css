@@ -44,7 +44,8 @@ body {
   box-shadow: 0 1px 6px rgba(0,0,0,0.05);
 }
 .topbar-row { display: flex; align-items: center; gap: 8px; }
-.app-title { font-size: 1.15rem; margin: 4px 0; flex: 1; }
+.app-title { font-size: 1.15rem; margin: 4px 0; flex: 1; display: flex; align-items: center; gap: 7px; }
+.app-title .logo { width: 24px; height: 24px; border-radius: 6px; }
 .topbar-actions { display: flex; gap: 4px; }
 .nav-row { padding: 4px 0; }
 .date-label {

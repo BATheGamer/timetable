@@ -1,7 +1,7 @@
 {
-  "name": "My Timetable",
-  "short_name": "Timetable",
-  "description": "Personal timetable and daily planner",
+  "name": "Stride",
+  "short_name": "Stride",
+  "description": "Your day planner, goals, focus timer and memory booklet",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

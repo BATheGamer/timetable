@@ -1,8 +1,9 @@
-# 📅 My Timetable
+# 🏃 Stride
 
-A personal timetable PWA — works on phone and laptop, installable to your home screen,
-with a 30-minute day grid, month calendar, recurring tasks, and notifications for
-important tasks.
+A personal planner PWA — works on phone and laptop, installable to your home screen.
+Day timetable in 30-minute slots, month calendar, recurring tasks and checklists,
+goals with milestones and a focus timer, streaks and rewards, and a journal that
+compiles into a memory booklet.
 
 **Live app:** https://bathegamer.github.io/timetable/
 
