@@ -41,7 +41,10 @@ function loadLocal() {
   try { tasks = JSON.parse(localStorage.getItem(TASKS_KEY)) || {}; }
   catch { tasks = {}; }
 }
-function saveLocal() { localStorage.setItem(TASKS_KEY, JSON.stringify(tasks)); }
+function saveLocal() {
+  try { localStorage.setItem(TASKS_KEY, JSON.stringify(tasks)); }
+  catch { toast("⚠️ Device storage is full — old journal photos may not save locally (cloud sync still works)."); }
+}
 
 function upsertTask(t) {
   t.updatedAt = Date.now();
@@ -77,6 +80,7 @@ function mergeRemote(remoteTasks) {
 /* ---------------- recurrence ---------------- */
 function occursOn(t, dateStr) {
   if (t.deleted) return false;
+  if (t.kind === "goal" || t.kind === "journal") return false;  // never on the time grid
   if (!t.date) return false;               // anytime checklists never sit on a date
   if (dateStr < t.date) return false;
   if (t.exceptions && t.exceptions.includes(dateStr)) return false;
@@ -160,6 +164,17 @@ function renderDay() {
     </div>`;
   }).join("");
 
+  // motivational goal banner (today only)
+  const banner = $("allDayBanner");
+  const bg = bannerGoal();
+  if (bg && currentDate === todayStr()) {
+    const st = goalStreak(bg);
+    banner.innerHTML = `<span>🎯</span><span><b>${esc(bg.title)}</b> · ${dailyQuote(bg)}</span>` +
+      `<span class="spacer"></span>${st > 0 ? `<span class="banner-streak">🔥 ${st}</span>` : ""}`;
+    banner.classList.remove("hidden");
+    banner.onclick = () => openGoal(bg.id);
+  } else banner.classList.add("hidden");
+
   // now line
   const nowLine = $("nowLine");
   if (currentDate === todayStr()) {
@@ -193,6 +208,8 @@ function renderMonth() {
   const startDow = first.getDay();
   const grid = $("monthGrid");
   const today = todayStr();
+  const goalDue = {};
+  for (const g of allGoals()) if (!g.completed) goalDue[g.due] = g.emoji || "🎯";
   let html = "";
   for (let i = 0; i < 42; i++) {
     const d = new Date(y, m, 1 - startDow + i);
@@ -202,7 +219,7 @@ function renderMonth() {
     const dots = dayTasks.slice(0, 6).map((t) =>
       `<span class="m-dot ${t.important ? "important" : ""}" style="background:${t.color || COLORS[0]}"></span>`).join("");
     html += `<div class="m-cell ${inMonth ? "" : "other"} ${ds === today ? "today" : ""} ${ds === currentDate ? "selected" : ""}" data-date="${ds}">
-      <span class="m-num">${d.getDate()}</span><span class="m-dots">${dots}</span></div>`;
+      <span class="m-num">${d.getDate()}${goalDue[ds] ? " 🎯" : ""}</span><span class="m-dots">${dots}</span></div>`;
   }
   grid.innerHTML = html;
 
@@ -238,7 +255,7 @@ $("monthAgenda").addEventListener("click", (e) => {
 
 /* ---------------- header / navigation ---------------- */
 function renderHeader() {
-  if (view === "lists") return;
+  if (view === "lists" || view === "goals") return;
   if (view === "day") {
     const d = strToDate(currentDate);
     const t = todayStr(), tm = dateToStr(new Date(Date.now() + 864e5));
@@ -253,18 +270,20 @@ function render() {
   renderHeader();
   if (view === "day") renderDay();
   else if (view === "month") renderMonth();
-  else renderLists();
+  else if (view === "lists") renderLists();
+  else renderGoals();
+  if (!$("goalDetail").classList.contains("hidden")) renderGoalDetail();
 }
 
 function setView(v) {
   view = v;
-  $("dayTab").classList.toggle("active", v === "day");
-  $("monthTab").classList.toggle("active", v === "month");
-  $("listsTab").classList.toggle("active", v === "lists");
+  for (const [tab, name] of [["dayTab", "day"], ["monthTab", "month"], ["listsTab", "lists"], ["goalsTab", "goals"]])
+    $(tab).classList.toggle("active", v === name);
   $("dayView").classList.toggle("hidden", v !== "day");
   $("monthView").classList.toggle("hidden", v !== "month");
   $("listsView").classList.toggle("hidden", v !== "lists");
-  document.querySelector(".nav-row").classList.toggle("hidden", v === "lists");
+  $("goalsView").classList.toggle("hidden", v !== "goals");
+  document.querySelector(".nav-row").classList.toggle("hidden", v === "lists" || v === "goals");
   render();
   if (v === "day") scrollToRelevant();
 }
@@ -272,13 +291,14 @@ function setView(v) {
 $("dayTab").onclick = () => setView("day");
 $("monthTab").onclick = () => { monthCursor = strToDate(currentDate); setView("month"); };
 $("listsTab").onclick = () => setView("lists");
+$("goalsTab").onclick = () => setView("goals");
 $("prevBtn").onclick = () => nav(-1);
 $("nextBtn").onclick = () => nav(1);
 $("todayBtn").onclick = () => { currentDate = todayStr(); monthCursor = new Date(); render(); if (view === "day") scrollToRelevant(); };
 $("dateLabel").onclick = () => { if (view === "month") { currentDate = dateToStr(new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 1)); setView("day"); } };
 
 function nav(dir) {
-  if (view === "lists") return;
+  if (view === "lists" || view === "goals") return;
   if (view === "day") {
     const d = strToDate(currentDate);
     d.setDate(d.getDate() + dir);
@@ -360,10 +380,12 @@ function closeModal() { $("modalOverlay").classList.add("hidden"); editing = nul
 
 $("addBtn").onclick = () => {
   if (view === "lists") openClModal(null);
+  else if (view === "goals") openGoalModal(null);
   else $("fabChooser").classList.remove("hidden");
 };
 $("fabTaskBtn").onclick = () => { $("fabChooser").classList.add("hidden"); openModal(null, currentDate); };
 $("fabListBtn").onclick = () => { $("fabChooser").classList.add("hidden"); openClModal(null); };
+$("fabGoalBtn").onclick = () => { $("fabChooser").classList.add("hidden"); openGoalModal(null); };
 $("fabCancelBtn").onclick = () => $("fabChooser").classList.add("hidden");
 $("fabChooser").addEventListener("click", (e) => { if (e.target === e.currentTarget) $("fabChooser").classList.add("hidden"); });
 $("cancelBtn").onclick = closeModal;
@@ -792,6 +814,651 @@ function buildClColorChips() {
   });
 }
 
+/* ================= GOALS ================= */
+/* goal:    { id, kind:'goal', title, why, emoji, color, due, created,
+              milestones:[{id,text,done,doneDate}], daily:[{id,text}],
+              dailyTicks:{date:{itemId:true}}, sessions:[{d,m}], stars,
+              completed, completedDate, updatedAt, deleted }
+   journal: { id, kind:'journal', goalId, date, text, photo, milestone,
+              updatedAt, deleted } */
+
+const GOAL_EMOJIS = ["🎯", "📚", "💪", "🏃", "🎨", "🎸", "💻", "🌟", "🧠", "💰"];
+const BADGES = [
+  { n: 1, label: "🌱 First Step" },
+  { n: 5, label: "🌟 Getting Steady" },
+  { n: 10, label: "🔥 On Fire" },
+  { n: 25, label: "🚀 Unstoppable" },
+  { n: 50, label: "👑 Legend" },
+];
+const Q_GENERAL = [
+  "Small steps every day add up to big results.",
+  "Discipline is choosing what you want most over what you want now.",
+  "Future you is watching — make them proud.",
+  "You don't have to be perfect, just consistent.",
+  "One focused hour beats a distracted day.",
+  "Progress, not perfection.",
+  "The best time to start was yesterday. The next best is right now.",
+  "Little by little, a little becomes a lot.",
+  "Show up today. That's the whole secret.",
+  "Your goal doesn't care about your mood — it cares about your minutes.",
+];
+const Q_START = [
+  "Every expert was once a beginner. Begin. 🌱",
+  "The first milestone is the bravest one.",
+  "Plant today, harvest later.",
+];
+const Q_NEAR = [
+  "Final stretch — every minute counts now! 🏁",
+  "So close. Finish strong.",
+  "Deadline's near: do the thing that moves the needle most.",
+  "Pressure makes diamonds — you've got this. 💎",
+];
+const Q_HIGH = [
+  "Look how far you've come — the summit is in sight! ⛰️",
+  "You're past the hardest part. Keep rolling.",
+  "Momentum is on your side — ride it home.",
+];
+const Q_SESSION = [
+  "Session done — that's real progress banked! 💪",
+  "Another brick in the wall of your success.",
+  "Focus complete. Your streak thanks you. 🔥",
+  "That was you, choosing your future. Nice.",
+  "Deep work done — treat yourself to a stretch.",
+];
+const Q_MILESTONE = [
+  "MILESTONE SMASHED! You're unstoppable!",
+  "Another checkpoint conquered — celebrate it!",
+  "Boom! One step closer to the finish line!",
+  "That's how goals get crushed — one milestone at a time!",
+];
+
+function hashPick(arr, seed) {
+  let h = 0;
+  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return arr[h % arr.length];
+}
+function allGoals() {
+  return Object.values(tasks).filter((t) => t.kind === "goal" && !t.deleted);
+}
+function journalFor(goalId) {
+  return Object.values(tasks)
+    .filter((t) => t.kind === "journal" && !t.deleted && t.goalId === goalId)
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.updatedAt || 0) - (b.updatedAt || 0));
+}
+function goalProgress(g) {
+  const total = (g.milestones || []).length;
+  const done = (g.milestones || []).filter((m) => m.done).length;
+  return { done, total, pct: g.completed ? 100 : total ? Math.round((done / total) * 100) : 0 };
+}
+function daysLeft(g) {
+  return Math.ceil((strToDate(g.due) - strToDate(todayStr())) / 864e5);
+}
+function goalActiveDates(g) {
+  const set = new Set();
+  for (const s of g.sessions || []) set.add(s.d);
+  const daily = g.daily || [];
+  if (daily.length) {
+    for (const [d, ticks] of Object.entries(g.dailyTicks || {}))
+      if (daily.every((i) => ticks[i.id])) set.add(d);
+  }
+  for (const m of g.milestones || []) if (m.done && m.doneDate) set.add(m.doneDate);
+  for (const j of journalFor(g.id)) set.add(j.date);
+  return set;
+}
+function goalStreak(g) {
+  const set = goalActiveDates(g);
+  let streak = 0;
+  const d = new Date();
+  if (!set.has(dateToStr(d))) d.setDate(d.getDate() - 1);   // today not done yet ≠ broken
+  while (set.has(dateToStr(d))) { streak++; d.setDate(d.getDate() - 1); }
+  return streak;
+}
+function totalFocusMin(g) { return (g.sessions || []).reduce((a, s) => a + s.m, 0); }
+function bannerGoal() {
+  const active = allGoals().filter((g) => !g.completed).sort((a, b) => a.due.localeCompare(b.due));
+  return active[0] || null;
+}
+function dailyQuote(g) {
+  const p = goalProgress(g);
+  const dl = daysLeft(g);
+  let pool = Q_GENERAL.concat(Q_GENERAL);   // weight general higher
+  if (dl <= 7 && dl >= 0) pool = Q_NEAR;
+  else if (p.pct >= 70) pool = Q_HIGH;
+  else if (p.pct < 20) pool = Q_START.concat(Q_GENERAL);
+  return hashPick(pool, g.id + todayStr());
+}
+function dueLabel(g) {
+  const dl = daysLeft(g);
+  if (g.completed) return `🏆 Completed ${g.completedDate ? strToDate(g.completedDate).toLocaleDateString() : ""}`;
+  if (dl > 1) return `${dl} days left`;
+  if (dl === 1) return "Due tomorrow!";
+  if (dl === 0) return "Due TODAY!";
+  return `${-dl} day${dl === -1 ? "" : "s"} overdue`;
+}
+
+/* ----- Goals tab ----- */
+function renderGoals() {
+  const goals = allGoals();
+  const active = goals.filter((g) => !g.completed).sort((a, b) => a.due.localeCompare(b.due));
+  const done = goals.filter((g) => g.completed).sort((a, b) => (b.completedDate || "").localeCompare(a.completedDate || ""));
+
+  const card = (g) => {
+    const p = goalProgress(g);
+    const st = goalStreak(g);
+    const dl = daysLeft(g);
+    return `<div class="goal-card ${g.completed ? "done-goal" : ""}" data-id="${g.id}" style="border-left-color:${g.color || COLORS[0]}">
+      <div class="g-head">
+        <span class="g-emoji">${g.emoji || "🎯"}</span>
+        <div class="g-titlebox"><b>${esc(g.title)}</b>
+          <div class="g-due ${!g.completed && dl <= 3 ? "urgent" : ""}">${dueLabel(g)}</div></div>
+        <div class="g-stats"><span>⭐ ${g.stars || 0}</span>${st > 0 ? `<span>🔥 ${st}</span>` : ""}</div>
+      </div>
+      <div class="g-bar"><div class="g-fill" style="width:${p.pct}%;background:${g.color || COLORS[0]}"></div></div>
+      <div class="g-pct">${p.done}/${p.total} milestones · ${p.pct}%</div>
+    </div>`;
+  };
+
+  $("goalsContainer").innerHTML = goals.length
+    ? (active.length ? active.map(card).join("") : "") +
+      (done.length ? `<div class="lists-section-title">🏆 Completed</div>` + done.map(card).join("") : "")
+    : `<div class="empty-lists"><div class="big">🎯</div><p>No goals yet.<br>Tap ＋ to set a goal with a due date, milestones and a daily plan.</p></div>`;
+}
+$("goalsContainer").addEventListener("click", (e) => {
+  const card = e.target.closest(".goal-card");
+  if (card) openGoal(card.dataset.id);
+});
+
+/* ----- goal detail ----- */
+let currentGoalId = null;
+
+function openGoal(id) {
+  currentGoalId = id;
+  renderGoalDetail();
+  $("goalDetail").classList.remove("hidden");
+}
+function closeGoal() { $("goalDetail").classList.add("hidden"); currentGoalId = null; }
+$("gdBack").onclick = closeGoal;
+$("gdEdit").onclick = () => { const g = tasks[currentGoalId]; if (g) openGoalModal(g); };
+
+function ringSvg(pct, color) {
+  const r = 36, c = 2 * Math.PI * r;
+  return `<svg width="84" height="84" viewBox="0 0 84 84">
+    <circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--line)" stroke-width="8"/>
+    <circle cx="42" cy="42" r="${r}" fill="none" stroke="${color}" stroke-width="8"
+      stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct / 100)}"/>
+  </svg><div class="pct">${pct}%</div>`;
+}
+
+function renderGoalDetail() {
+  const g = tasks[currentGoalId];
+  if (!g || g.deleted) { closeGoal(); return; }
+  const p = goalProgress(g);
+  const st = goalStreak(g);
+  const today = todayStr();
+  const ticks = (g.dailyTicks || {})[today] || {};
+  const sessions = (g.sessions || []).length;
+  const entries = journalFor(g.id);
+  const color = g.color || COLORS[0];
+  const allMsDone = p.total > 0 && p.done === p.total;
+  const badges = BADGES.map((b) =>
+    `<span class="badge ${sessions >= b.n ? "" : "locked"}" title="${b.n} sessions">${b.label}</span>`).join("");
+
+  const timerHtml = g.completed ? "" : `
+  <div class="gd-section">
+    <h3>⏱ Focus <span class="spacer"></span><small class="muted">${sessions} sessions · ${Math.round(totalFocusMin(g) / 60 * 10) / 10}h</small></h3>
+    <div class="timer-modes">
+      <button data-tmode="count" class="${tprefs.mode === "count" ? "on" : ""}">Timer</button>
+      <button data-tmode="watch" class="${tprefs.mode === "watch" ? "on" : ""}">Stopwatch</button>
+    </div>
+    ${tprefs.mode === "count" ? `<div class="dur-chips">${[15, 25, 45, 60].map((d) =>
+      `<button data-dur="${d}" class="${tprefs.dur === d ? "on" : ""}">${d}m</button>`).join("")}</div>` : ""}
+    <div id="tmDisplay" class="timer-display ${timerFor(g.id) ? "running" : ""}">${timerDisplayText(g.id)}</div>
+    <div class="timer-actions">
+      ${timerFor(g.id)
+        ? (timer.mode === "count"
+          ? `<button class="btn danger" data-act="tgiveup">Give up</button>`
+          : `<button class="btn primary" data-act="tfinish">✅ Finish session</button><button class="btn ghost" data-act="tcancel">Discard</button>`)
+        : `<button class="btn primary" data-act="tstart">▶ Start focus session</button>`}
+    </div>
+  </div>`;
+
+  $("gdBody").innerHTML = `
+  <div class="gd-hero">
+    <div class="big">${g.emoji || "🎯"}</div>
+    <h2>${esc(g.title)}</h2>
+    ${g.why ? `<div class="gd-why">"${esc(g.why)}"</div>` : ""}
+  </div>
+  <div class="gd-quote">💬 ${dailyQuote(g)}</div>
+
+  <div class="gd-section">
+    <h3>📈 Progress <span class="spacer"></span><small class="${daysLeft(g) <= 3 && !g.completed ? "g-due urgent" : "muted"}">${dueLabel(g)}</small></h3>
+    <div class="gd-progress-row">
+      <div class="gd-ring">${ringSvg(p.pct, color)}</div>
+      <div class="gd-progress-info">
+        <b>${p.done} of ${p.total}</b> milestones done<br>
+        🔥 <b>${st}</b> day streak · ⭐ <b>${g.stars || 0}</b> stars<br>
+        ⏱ <b>${sessions}</b> focus sessions
+      </div>
+    </div>
+    <div class="badge-row">${badges}</div>
+    ${allMsDone && !g.completed ? `<button class="btn primary" style="width:100%;margin-top:12px" data-act="complete">🏆 Mark goal complete!</button>` : ""}
+    ${g.completed ? `<button class="btn primary" style="width:100%;margin-top:12px" data-act="booklet">📖 Open your booklet</button>` : ""}
+  </div>
+
+  ${timerHtml}
+
+  <div class="gd-section">
+    <h3>🚩 Milestones</h3>
+    ${(g.milestones || []).map((m) =>
+      `<label class="ms-item ${m.done ? "on" : ""}">
+        <input type="checkbox" data-ms="${m.id}" ${m.done ? "checked" : ""} ${g.completed ? "disabled" : ""}>
+        <span>${esc(m.text)}</span>
+        ${m.done && m.doneDate ? `<span class="ms-date">${strToDate(m.doneDate).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>` : ""}
+      </label>`).join("") || `<p class="muted">No milestones — edit the goal to add checkpoints.</p>`}
+  </div>
+
+  ${(g.daily || []).length && !g.completed ? `<div class="gd-section">
+    <h3>📋 Today's plan <span class="spacer"></span><small class="muted">${(g.daily || []).filter((i) => ticks[i.id]).length}/${(g.daily || []).length}</small></h3>
+    ${g.daily.map((i) =>
+      `<label class="ms-item ${ticks[i.id] ? "on" : ""}">
+        <input type="checkbox" data-daily="${i.id}" ${ticks[i.id] ? "checked" : ""}>
+        <span>${esc(i.text)}</span></label>`).join("")}
+  </div>` : ""}
+
+  <div class="gd-section">
+    <h3>📔 Journal <span class="spacer"></span>
+      <button class="btn small-btn" data-act="booklet">📖 Booklet</button>
+      ${g.completed ? "" : `<button class="btn small-btn primary" data-act="addentry">＋ Entry</button>`}
+    </h3>
+    ${entries.length ? entries.slice().reverse().map((j) =>
+      `<div class="j-entry">
+        ${j.photo ? `<img class="j-thumb" src="${j.photo}" alt="">` : `<span class="j-thumb" style="display:flex;align-items:center;justify-content:center;background:var(--accent-soft);font-size:1.3rem">📝</span>`}
+        <div class="j-entry-body">
+          <div class="j-entry-date">${strToDate(j.date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</div>
+          ${j.milestone ? `<div class="j-ms-tag">🚩 ${esc(j.milestone)}</div>` : ""}
+          <div class="j-entry-text">${esc(j.text || "")}</div>
+        </div>
+      </div>`).join("")
+    : `<p class="muted">No entries yet. After a day of work, write what you did — it all becomes your booklet. 📖</p>`}
+  </div>`;
+}
+
+$("gdBody").addEventListener("change", (e) => {
+  const g = tasks[currentGoalId];
+  if (!g) return;
+  const ms = e.target.closest("input[data-ms]");
+  if (ms) {
+    const m = (g.milestones || []).find((x) => x.id === ms.dataset.ms);
+    if (!m) return;
+    m.done = ms.checked;
+    m.doneDate = ms.checked ? todayStr() : null;
+    upsertTask(g);
+    if (ms.checked) {
+      confetti();
+      celebrate("🚩", "Milestone reached!", hashPick(Q_MILESTONE, m.id + todayStr()), { journalGoal: g, milestone: m.text });
+    }
+    return;
+  }
+  const dy = e.target.closest("input[data-daily]");
+  if (dy) {
+    const today = todayStr();
+    g.dailyTicks = g.dailyTicks || {};
+    g.dailyTicks[today] = g.dailyTicks[today] || {};
+    if (dy.checked) g.dailyTicks[today][dy.dataset.daily] = true;
+    else delete g.dailyTicks[today][dy.dataset.daily];
+    upsertTask(g);
+    if (dy.checked && (g.daily || []).every((i) => g.dailyTicks[today][i.id])) {
+      confetti();
+      celebrate("📋", "Daily plan complete!", "Consistency is your superpower — see you tomorrow. 🔥", { journalGoal: g });
+    }
+  }
+});
+$("gdBody").addEventListener("click", (e) => {
+  const g = tasks[currentGoalId];
+  if (!g) return;
+  const mode = e.target.closest("[data-tmode]");
+  if (mode && !timer) { tprefs.mode = mode.dataset.tmode; saveTprefs(); renderGoalDetail(); return; }
+  const dur = e.target.closest("[data-dur]");
+  if (dur && !timer) { tprefs.dur = +dur.dataset.dur; saveTprefs(); renderGoalDetail(); return; }
+  const act = e.target.closest("[data-act]");
+  if (!act) return;
+  switch (act.dataset.act) {
+    case "tstart": startTimer(g.id); break;
+    case "tgiveup": endTimer(false); break;
+    case "tfinish": endTimer(true); break;
+    case "tcancel": clearTimer(); renderGoalDetail(); break;
+    case "addentry": openJournalModal(g, {}); break;
+    case "booklet": openBooklet(g.id); break;
+    case "complete":
+      g.completed = true;
+      g.completedDate = todayStr();
+      upsertTask(g);
+      confetti(); confetti();
+      celebrate("🏆", "GOAL ACHIEVED!", `"${g.title}" — you actually did it. Your booklet is ready to relive the whole journey. 📖`, { journalGoal: g, milestone: "Goal completed!" });
+      break;
+  }
+});
+
+/* ----- focus timer ----- */
+const TIMER_KEY = "tt_timer", TPREF_KEY = "tt_tprefs";
+let timer = null;   // { goalId, mode, dur(min), startTs }
+let tprefs = { mode: "count", dur: 25 };
+try { tprefs = Object.assign(tprefs, JSON.parse(localStorage.getItem(TPREF_KEY)) || {}); } catch { /* defaults */ }
+function saveTprefs() { localStorage.setItem(TPREF_KEY, JSON.stringify(tprefs)); }
+function timerFor(goalId) { return timer && timer.goalId === goalId ? timer : null; }
+
+function timerDisplayText(goalId) {
+  const t = timerFor(goalId);
+  if (!t) return tprefs.mode === "count" ? `${pad(tprefs.dur)}:00` : "00:00";
+  const el = Math.floor((Date.now() - t.startTs) / 1000);
+  const secs = t.mode === "count" ? Math.max(0, t.dur * 60 - el) : el;
+  const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60;
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+function startTimer(goalId) {
+  timer = { goalId, mode: tprefs.mode, dur: tprefs.dur, startTs: Date.now() };
+  localStorage.setItem(TIMER_KEY, JSON.stringify(timer));
+  renderGoalDetail();
+}
+function clearTimer() {
+  timer = null;
+  localStorage.removeItem(TIMER_KEY);
+}
+function starsFor(mins) { return mins >= 50 ? 4 : mins >= 30 ? 3 : mins >= 15 ? 2 : 1; }
+function creditSession(g, mins) {
+  g.sessions = g.sessions || [];
+  const before = g.sessions.length;
+  g.sessions.push({ d: todayStr(), m: mins });
+  const earned = starsFor(mins);
+  g.stars = (g.stars || 0) + earned;
+  upsertTask(g);
+  const newBadge = BADGES.find((b) => b.n === before + 1);
+  confetti();
+  celebrate("⏱", `+${earned} star${earned > 1 ? "s" : ""}! (${mins} min focused)`,
+    hashPick(Q_SESSION, g.id + String(Date.now())),
+    { reward: `⭐ ${g.stars} total${newBadge ? ` · badge unlocked: ${newBadge.label}!` : ""}` });
+}
+function endTimer(finished) {
+  if (!timer) return;
+  const g = tasks[timer.goalId];
+  const mins = Math.floor((Date.now() - timer.startTs) / 60000);
+  clearTimer();
+  if (!g) { render(); return; }
+  if (mins >= 5) creditSession(g, mins);
+  else toast(finished ? "Sessions under 5 minutes don't count — go a little longer!" : "Session discarded. Next one's the real one. 💪");
+  renderGoalDetail();
+}
+function completeCountdown() {
+  const t = timer;
+  clearTimer();
+  const g = tasks[t.goalId];
+  if (!g) return;
+  creditSession(g, t.dur);
+  if ("Notification" in window && Notification.permission === "granted") {
+    navigator.serviceWorker.getRegistration().then((reg) => {
+      if (reg) reg.showNotification("🎉 Focus session complete!", {
+        body: `${t.dur} minutes on "${g.title}" — stars earned!`,
+        icon: "icon-192.png", vibrate: [200, 100, 200],
+      });
+    }).catch(() => {});
+  }
+  if (currentGoalId) renderGoalDetail();
+}
+function timerTick() {
+  if (!timer) return;
+  if (timer.mode === "count" && Date.now() - timer.startTs >= timer.dur * 60000) { completeCountdown(); return; }
+  const disp = $("tmDisplay");
+  if (disp && currentGoalId === timer.goalId) disp.textContent = timerDisplayText(timer.goalId);
+}
+function restoreTimer() {
+  try { timer = JSON.parse(localStorage.getItem(TIMER_KEY)); } catch { timer = null; }
+  if (timer && timer.mode === "count" && Date.now() - timer.startTs >= timer.dur * 60000) completeCountdown();
+}
+
+/* ----- celebration & confetti ----- */
+let cbJournalCtx = null;
+function celebrate(emoji, title, msg, opts = {}) {
+  $("cbEmoji").textContent = emoji;
+  $("cbTitle").textContent = title;
+  $("cbMsg").textContent = msg;
+  $("cbReward").classList.toggle("hidden", !opts.reward);
+  if (opts.reward) $("cbReward").textContent = opts.reward;
+  cbJournalCtx = opts.journalGoal ? { goal: opts.journalGoal, milestone: opts.milestone || null } : null;
+  $("cbJournalBtn").classList.toggle("hidden", !cbJournalCtx);
+  $("celebrateOverlay").classList.remove("hidden");
+}
+$("cbCloseBtn").onclick = () => $("celebrateOverlay").classList.add("hidden");
+$("cbJournalBtn").onclick = () => {
+  $("celebrateOverlay").classList.add("hidden");
+  if (cbJournalCtx) openJournalModal(cbJournalCtx.goal, { milestone: cbJournalCtx.milestone });
+};
+$("celebrateOverlay").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.add("hidden"); });
+
+function confetti() {
+  const box = $("confettiBox");
+  const colors = ["#f43f5e", "#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ec4899", "#fbbf24"];
+  for (let i = 0; i < 60; i++) {
+    const bit = document.createElement("div");
+    bit.className = "confetti-bit";
+    bit.style.left = Math.random() * 100 + "vw";
+    bit.style.background = colors[i % colors.length];
+    bit.style.animationDelay = Math.random() * 0.6 + "s";
+    bit.style.transform = `rotate(${Math.random() * 360}deg)`;
+    box.appendChild(bit);
+    setTimeout(() => bit.remove(), 3000);
+  }
+}
+
+/* ----- goal create / edit modal ----- */
+let goalEditing = null;
+
+function editorRow(container, item) {
+  return `<div class="item-row" data-iid="${item ? item.id : uid()}">
+    <input type="text" value="${item ? escA(item.text) : ""}" maxlength="100" placeholder="${container === "ms" ? "Milestone…" : "Daily item…"}" autocomplete="off">
+    <button type="button" class="row-del" title="Remove">✕</button></div>`;
+}
+function collectRows(containerId) {
+  return [...$(containerId).querySelectorAll(".item-row")]
+    .map((r) => ({ id: r.dataset.iid, text: r.querySelector("input").value.trim() }))
+    .filter((i) => i.text);
+}
+
+function openGoalModal(g) {
+  goalEditing = g || null;
+  $("goalModalTitle").textContent = g ? "Edit goal" : "New goal";
+  $("gDeleteBtn").classList.toggle("hidden", !g);
+  $("gName").value = g ? g.title : "";
+  $("gWhy").value = g ? (g.why || "") : "";
+  $("gDue").value = g ? g.due : "";
+  $("gEmojiChips").querySelectorAll("button").forEach((b) =>
+    b.classList.toggle("on", b.dataset.e === ((g && g.emoji) || GOAL_EMOJIS[0])));
+  $("gColorChips").querySelectorAll("button").forEach((b) =>
+    b.classList.toggle("on", b.dataset.c === ((g && g.color) || COLORS[0])));
+  $("gMilestones").innerHTML = (g && g.milestones && g.milestones.length ? g.milestones : [null, null]).map((m) => editorRow("ms", m)).join("");
+  $("gDaily").innerHTML = (g && g.daily && g.daily.length ? g.daily : [null]).map((i) => editorRow("dy", i)).join("");
+  $("goalOverlay").classList.remove("hidden");
+  if (!g) setTimeout(() => $("gName").focus(), 60);
+}
+function closeGoalModal() { $("goalOverlay").classList.add("hidden"); goalEditing = null; }
+$("gCancelBtn").onclick = closeGoalModal;
+$("goalOverlay").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeGoalModal(); });
+$("gAddMilestone").onclick = () => $("gMilestones").insertAdjacentHTML("beforeend", editorRow("ms", null));
+$("gAddDaily").onclick = () => $("gDaily").insertAdjacentHTML("beforeend", editorRow("dy", null));
+for (const id of ["gMilestones", "gDaily"]) {
+  $(id).addEventListener("click", (e) => {
+    const del = e.target.closest(".row-del");
+    if (del) del.closest(".item-row").remove();
+  });
+}
+$("gEmojiChips").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-e]");
+  if (!b) return;
+  $("gEmojiChips").querySelectorAll("button").forEach((x) => x.classList.remove("on"));
+  b.classList.add("on");
+});
+
+$("goalForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const g = goalEditing || {
+    id: uid(), kind: "goal", created: todayStr(),
+    sessions: [], stars: 0, dailyTicks: {}, milestones: [], daily: [],
+  };
+  const oldMs = {};
+  for (const m of g.milestones || []) oldMs[m.id] = m;
+  g.title = $("gName").value.trim();
+  g.why = $("gWhy").value.trim();
+  g.due = $("gDue").value;
+  const em = $("gEmojiChips").querySelector("button.on");
+  g.emoji = em ? em.dataset.e : GOAL_EMOJIS[0];
+  const co = $("gColorChips").querySelector("button.on");
+  g.color = co ? co.dataset.c : COLORS[0];
+  g.milestones = collectRows("gMilestones").map((r) =>
+    oldMs[r.id] ? Object.assign(oldMs[r.id], { text: r.text }) : { id: r.id, text: r.text, done: false, doneDate: null });
+  g.daily = collectRows("gDaily");
+  if (!g.title || !g.due) return;
+  upsertTask(g);
+  closeGoalModal();
+  toast(goalEditing ? "Goal updated" : "🎯 Goal set — go get it!");
+});
+$("gDeleteBtn").onclick = () => {
+  if (!goalEditing) return;
+  if (confirm(`Delete goal "${goalEditing.title}" and its journal? This can't be undone.`)) {
+    for (const j of journalFor(goalEditing.id)) removeTask(j.id);
+    removeTask(goalEditing.id);
+    closeGoalModal();
+    closeGoal();
+    toast("Goal deleted");
+  }
+};
+
+function buildGoalChips() {
+  $("gEmojiChips").innerHTML = GOAL_EMOJIS.map((e) => `<button type="button" data-e="${e}">${e}</button>`).join("");
+  $("gColorChips").innerHTML = COLORS.map((c) => `<button type="button" data-c="${c}" style="background:${c}"></button>`).join("");
+  $("gColorChips").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-c]");
+    if (!b) return;
+    $("gColorChips").querySelectorAll("button").forEach((x) => x.classList.remove("on"));
+    b.classList.add("on");
+  });
+}
+
+/* ----- journal ----- */
+let journalCtx = null;   // { goalId, milestone }
+let journalPhoto = null;
+
+function openJournalModal(g, opts) {
+  journalCtx = { goalId: g.id, milestone: opts.milestone || null };
+  journalPhoto = null;
+  $("journalTitle").textContent = opts.milestone ? "📔 Milestone memory" : "📔 Today's entry";
+  $("journalSub").textContent = opts.milestone
+    ? `For milestone: ${opts.milestone}`
+    : new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  $("jText").value = "";
+  $("jPhoto").value = "";
+  $("jPreview").classList.add("hidden");
+  $("journalOverlay").classList.remove("hidden");
+}
+$("jCancelBtn").onclick = () => $("journalOverlay").classList.add("hidden");
+$("journalOverlay").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.add("hidden"); });
+
+$("jPhoto").addEventListener("change", () => {
+  const file = $("jPhoto").files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const MAX = 720;
+      const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      journalPhoto = canvas.toDataURL("image/jpeg", 0.7);
+      $("jPreview").src = journalPhoto;
+      $("jPreview").classList.remove("hidden");
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+$("jSaveBtn").onclick = () => {
+  const text = $("jText").value.trim();
+  if (!text && !journalPhoto) { toast("Write a line or add a photo first"); return; }
+  upsertTask({
+    id: uid(), kind: "journal", goalId: journalCtx.goalId,
+    date: todayStr(), text, photo: journalPhoto, milestone: journalCtx.milestone,
+  });
+  $("journalOverlay").classList.add("hidden");
+  toast("Saved to your booklet 📖");
+};
+
+/* ----- booklet ----- */
+let bkPages = [], bkIndex = 0;
+
+function openBooklet(goalId) {
+  const g = tasks[goalId];
+  if (!g) return;
+  const entries = journalFor(goalId);
+  const msDone = (g.milestones || []).filter((m) => m.done && m.doneDate && !entries.some((j) => j.milestone === m.text))
+    .map((m) => ({ type: "ms", date: m.doneDate, text: m.text }));
+  const pages = [{ type: "cover", g }];
+  const middle = entries.map((j) => ({ type: "entry", date: j.date, j }))
+    .concat(msDone)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  pages.push(...middle);
+  if (g.completed) pages.push({ type: "end", g });
+  if (middle.length === 0) pages.push({ type: "empty" });
+  bkPages = pages;
+  bkIndex = 0;
+  renderBkPage();
+  $("bookletOverlay").classList.remove("hidden");
+}
+function renderBkPage() {
+  const p = bkPages[bkIndex];
+  const fmt = (ds) => strToDate(ds).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  let html = "";
+  if (p.type === "cover") {
+    const g = p.g;
+    html = `<div class="bk-cover">
+      <div class="bk-big">${g.emoji || "🎯"}</div>
+      <h2>${esc(g.title)}</h2>
+      ${g.why ? `<p style="font-style:italic">"${esc(g.why)}"</p>` : ""}
+      <div class="bk-dates">${fmt(g.created || g.due)} — ${g.completed ? fmt(g.completedDate) : "…"}</div>
+      <div class="bk-stats">
+        ⏱ ${(g.sessions || []).length} focus sessions · ${Math.round(totalFocusMin(g) / 60 * 10) / 10} hours<br>
+        ⭐ ${g.stars || 0} stars · 🚩 ${goalProgress(g).done}/${goalProgress(g).total} milestones<br>
+        📔 ${journalFor(g.id).length} memories
+      </div></div>`;
+  } else if (p.type === "entry") {
+    html = `<div class="bk-entry-date">${fmt(p.date)}</div>
+      ${p.j.milestone ? `<div class="j-ms-tag" style="margin-top:6px">🚩 ${esc(p.j.milestone)}</div>` : ""}
+      ${p.j.photo ? `<img class="bk-photo" src="${p.j.photo}" alt="">` : ""}
+      <div class="bk-entry-text">${esc(p.j.text || "")}</div>`;
+  } else if (p.type === "ms") {
+    html = `<div class="bk-ms-page"><div class="bk-big">🚩</div>
+      <div class="bk-entry-date">${fmt(p.date)}</div>
+      <h2>${esc(p.text)}</h2><p style="color:#8a7f77">Milestone reached!</p></div>`;
+  } else if (p.type === "end") {
+    html = `<div class="bk-cover"><div class="bk-big">🏆</div>
+      <h2>Goal achieved!</h2>
+      <p>Every page in this booklet is proof:<br>you showed up, again and again.</p>
+      <div class="bk-dates">${fmt(p.g.completedDate)}</div>
+      <div class="bk-stats">The end. 💛</div></div>`;
+  } else {
+    html = `<div class="bk-cover"><div class="bk-big">📖</div>
+      <h2>Empty for now…</h2><p>Journal entries and milestones will fill these pages as you work.</p></div>`;
+  }
+  $("bkPage").innerHTML = html;
+  $("bkCount").textContent = `${bkIndex + 1} / ${bkPages.length}`;
+  $("bkPrev").disabled = bkIndex === 0;
+  $("bkNext").disabled = bkIndex === bkPages.length - 1;
+}
+$("bkPrev").onclick = () => { if (bkIndex > 0) { bkIndex--; renderBkPage(); } };
+$("bkNext").onclick = () => { if (bkIndex < bkPages.length - 1) { bkIndex++; renderBkPage(); } };
+$("bkClose").onclick = () => $("bookletOverlay").classList.add("hidden");
+
 /* ---------------- toast ---------------- */
 let toastTimer;
 function toast(msg) {
@@ -855,6 +1522,9 @@ loadLocal();
 buildTimeSelects();
 buildColorChips();
 buildClColorChips();
+buildGoalChips();
+restoreTimer();
+setInterval(timerTick, 1000);
 setView("day");
 scrollToRelevant();
 updateNotifBtn();

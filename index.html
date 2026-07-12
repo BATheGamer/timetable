@@ -35,6 +35,7 @@
     <button id="dayTab" class="tab active">Day</button>
     <button id="monthTab" class="tab">Month</button>
     <button id="listsTab" class="tab">Lists</button>
+    <button id="goalsTab" class="tab">Goals</button>
   </div>
 </header>
 
@@ -62,7 +63,22 @@
   <section id="listsView" class="lists-view hidden">
     <div id="listsContainer"></div>
   </section>
+
+  <!-- Goals view -->
+  <section id="goalsView" class="goals-view hidden">
+    <div id="goalsContainer"></div>
+  </section>
 </main>
+
+<!-- Goal detail (full screen) -->
+<section id="goalDetail" class="goal-detail hidden">
+  <div class="gd-top">
+    <button id="gdBack" class="pill-btn">‹ Goals</button>
+    <span class="spacer"></span>
+    <button id="gdEdit" class="icon-btn" title="Edit goal">✏️</button>
+  </div>
+  <div id="gdBody" class="gd-body"></div>
+</section>
 
 <button id="addBtn" class="fab" aria-label="Add task">＋</button>
 
@@ -185,6 +201,7 @@
     <div class="modal-actions column">
       <button id="fabTaskBtn" class="btn primary">📌 Task on the timetable</button>
       <button id="fabListBtn" class="btn">☑️ Checklist</button>
+      <button id="fabGoalBtn" class="btn">🎯 Goal</button>
       <button id="fabCancelBtn" class="btn ghost">Cancel</button>
     </div>
   </div>
@@ -280,6 +297,102 @@
     </form>
   </div>
 </div>
+
+<!-- Goal create / edit modal -->
+<div id="goalOverlay" class="overlay hidden">
+  <div class="modal">
+    <h2 id="goalModalTitle">New goal</h2>
+    <form id="goalForm">
+      <label class="field">
+        <span>Goal</span>
+        <input type="text" id="gName" placeholder="e.g. Ace the final exam" required maxlength="80" autocomplete="off">
+      </label>
+      <div class="field">
+        <span>Icon</span>
+        <div class="emoji-chips" id="gEmojiChips"></div>
+      </div>
+      <label class="field">
+        <span>Why does this matter to you? (shown when you need a push)</span>
+        <textarea id="gWhy" rows="2" maxlength="200" placeholder="e.g. I want to get into my dream school"></textarea>
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>Due date</span>
+          <input type="date" id="gDue" required>
+        </label>
+      </div>
+      <div class="field">
+        <span>Milestones (your checkpoints, in order)</span>
+        <div id="gMilestones"></div>
+        <button type="button" id="gAddMilestone" class="btn small-btn">＋ Add milestone</button>
+      </div>
+      <div class="field">
+        <span>Daily to-do for this goal (repeats every day)</span>
+        <div id="gDaily"></div>
+        <button type="button" id="gAddDaily" class="btn small-btn">＋ Add daily item</button>
+      </div>
+      <label class="field">
+        <span>Color</span>
+        <div class="color-chips" id="gColorChips"></div>
+      </label>
+      <div class="modal-actions">
+        <button type="button" id="gDeleteBtn" class="btn danger hidden">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" id="gCancelBtn" class="btn ghost">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Journal entry modal -->
+<div id="journalOverlay" class="overlay hidden">
+  <div class="modal">
+    <h2 id="journalTitle">📔 Today's entry</h2>
+    <p id="journalSub" class="muted"></p>
+    <label class="field">
+      <span>What did you do? How did it go?</span>
+      <textarea id="jText" rows="4" maxlength="1000" placeholder="Today I…"></textarea>
+    </label>
+    <div class="field">
+      <span>Add a photo (optional)</span>
+      <input type="file" id="jPhoto" accept="image/*" class="file-input">
+      <img id="jPreview" class="j-preview hidden" alt="">
+    </div>
+    <div class="modal-actions">
+      <span class="spacer"></span>
+      <button type="button" id="jCancelBtn" class="btn ghost">Cancel</button>
+      <button type="button" id="jSaveBtn" class="btn primary">Save entry</button>
+    </div>
+  </div>
+</div>
+
+<!-- Celebration modal (milestones / focus sessions) -->
+<div id="celebrateOverlay" class="overlay hidden">
+  <div class="modal small celebrate">
+    <div id="cbEmoji" class="cb-emoji">🎉</div>
+    <h2 id="cbTitle"></h2>
+    <p id="cbMsg" class="muted"></p>
+    <div id="cbReward" class="cb-reward hidden"></div>
+    <div class="modal-actions column">
+      <button id="cbJournalBtn" class="btn hidden">📔 Write about it</button>
+      <button id="cbCloseBtn" class="btn primary">Keep going!</button>
+    </div>
+  </div>
+</div>
+
+<!-- Booklet viewer -->
+<div id="bookletOverlay" class="booklet-overlay hidden">
+  <button id="bkClose" class="bk-close">✕</button>
+  <div id="bkPage" class="bk-page"></div>
+  <div class="bk-nav">
+    <button id="bkPrev" class="pill-btn">‹ Back</button>
+    <span id="bkCount" class="bk-count"></span>
+    <button id="bkNext" class="pill-btn">Next ›</button>
+  </div>
+</div>
+
+<div id="confettiBox"></div>
 
 <!-- Tick-off panel -->
 <div id="tickOverlay" class="overlay hidden">
